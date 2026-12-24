@@ -59,7 +59,7 @@ export default function VerificationPanel({
       <p className="mt-1 mb-5 max-w-[65ch] text-muted">
         {verified
           ? `Your access ends after ${lastDay}. Send new photos before then to keep it for another year.`
-          : "A person checks every student, once a year. After that you can see trips, post your own and ask to join."}
+          : "A person checks your student ID, once a year. After that you can see trips, post your own and ask to join."}
       </p>
       {profile.verification_note && (
         <div className="mb-5">

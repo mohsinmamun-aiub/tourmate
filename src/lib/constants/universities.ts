@@ -41,10 +41,24 @@ export const POPULAR_DESTINATIONS = [
 ];
 
 /**
- * The university an email address belongs to, if it's one we verify automatically.
+ * The university an email address belongs to, if it's one we know. Staff share these domains.
  * Only informs the UI: the database makes the real decision from its own copy of this list.
  */
 export function universityForEmail(email: string): UniversityInfo | undefined {
   const domain = email.trim().toLowerCase().split("@")[1] ?? "";
   return BD_UNIVERSITIES.find((u) => u.domains.some((d) => domain === d || domain.endsWith(`.${d}`)));
+}
+
+/**
+ * Whether the address looks like a student's: a students-only subdomain, or an ID or batch
+ * number in the name. Keep in step with is_student_email() in the database, which decides.
+ */
+export function isStudentEmail(email: string) {
+  if (!universityForEmail(email)) return false;
+  const [name, domain] = email.trim().toLowerCase().split("@");
+  return (
+    /^(student|students|stud|std|stu|ug|ugrad)\./.test(domain) ||
+    domain === "g.bracu.ac.bd" ||
+    /[0-9]{3}/.test(name.split("+")[0])
+  );
 }

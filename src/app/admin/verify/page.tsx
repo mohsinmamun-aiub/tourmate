@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isAdminEmail } from "@/lib/constants/admin";
+import { isStudentEmail } from "@/lib/constants/universities";
 import { errorMessage, formatDateRange } from "@/lib/format";
 import type { Profile } from "@/types";
 import { useAuth } from "@/components/AuthProvider";
@@ -154,7 +155,8 @@ export default function AdminVerifyPage() {
                       {student.student_id && `, ID ${student.student_id}`}
                     </p>
                     <p className="text-base text-muted">
-                      Verified until {formatDateRange(student.verified_until!, student.verified_until!)}
+                      Verified by {student.verification_method === "edu_email" ? "university email" : "student ID"} until{" "}
+                      {formatDateRange(student.verified_until!, student.verified_until!)}
                     </p>
                   </div>
                   <button type="button" onClick={() => revoke(student)} className="btn btn-secondary">
@@ -190,7 +192,9 @@ function StudentReview({
     { label: "Email", value: student.email },
     {
       label: "Email check",
-      value: student.email_university ? `Belongs to ${student.email_university}` : "Not a known university email",
+      value: !student.email_university
+        ? "Not a known university email"
+        : `Belongs to ${student.email_university}${isStudentEmail(student.email) ? "" : ", but could be a teacher or staff"}`,
     },
     { label: "University", value: student.university_name },
     { label: "Student ID", value: student.student_id },
