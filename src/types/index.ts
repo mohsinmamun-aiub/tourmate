@@ -6,7 +6,8 @@ export interface Profile {
   student_id?: string;
   is_verified: boolean;
   verification_method?: 'edu_email' | 'id_card';
-  id_card_url?: string;
+  id_card_url?: string | null;
+  verification_note?: string | null;
   gender?: 'male' | 'female' | 'other';
   phone_number?: string;
   avatar_url?: string;

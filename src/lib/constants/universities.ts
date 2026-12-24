@@ -40,9 +40,11 @@ export const POPULAR_DESTINATIONS = [
   "Kaptai Lake"
 ];
 
-export function isEduEmail(email: string): boolean {
-  if (!email) return false;
-  const cleaned = email.trim().toLowerCase();
-  const eduRegex = /(\.edu|\.edu\.bd|\.ac\.bd)$/i;
-  return eduRegex.test(cleaned);
+/**
+ * The university an email address belongs to, if it's one we verify automatically.
+ * Only informs the UI: the database makes the real decision from its own copy of this list.
+ */
+export function universityForEmail(email: string): UniversityInfo | undefined {
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  return BD_UNIVERSITIES.find((u) => u.domains.some((d) => domain === d || domain.endsWith(`.${d}`)));
 }

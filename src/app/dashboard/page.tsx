@@ -1,309 +1,264 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ShieldCheck, Check, X, Users, Calendar, MapPin, Plus } from "lucide-react";
-import type { Tour, TourRequest, Profile } from "@/types";
+import { errorMessage, formatDateRange, formatTaka } from "@/lib/format";
+import { TOUR_COLUMNS } from "@/lib/profile";
+import type { Profile, Tour, TourRequest } from "@/types";
+import { useAuth } from "@/components/AuthProvider";
+import { Loading, Notice, RequestStatus, VerifiedMark } from "@/components/ui";
+import VerificationPanel from "@/components/VerificationPanel";
+
+interface DashboardData {
+  profile: Profile | null;
+  hosted: Tour[];
+  incoming: TourRequest[];
+  applied: TourRequest[];
+}
+
+async function loadDashboard(userId: string): Promise<DashboardData> {
+  const supabase = createClient();
+  const [profile, hosted, applied] = await Promise.all([
+    supabase.rpc("my_profile").maybeSingle(),
+    supabase.from("tours").select(TOUR_COLUMNS).eq("creator_id", userId).order("departure_date", { ascending: false }),
+    supabase
+      .from("tour_requests")
+      .select(`*, tours:tour_id (${TOUR_COLUMNS})`)
+      .eq("applicant_id", userId)
+      .order("created_at", { ascending: false }),
+  ]);
+  const error = profile.error ?? hosted.error ?? applied.error;
+  if (error) throw error;
+
+  const tours = hosted.data as unknown as Tour[];
+  let incoming: TourRequest[] = [];
+  if (tours.length > 0) {
+    const { data, error } = await supabase
+      .from("tour_requests")
+      .select(
+        "*, profiles:applicant_id (id, full_name, university_name, department, is_verified, created_at), tours:tour_id (title)"
+      )
+      .in("tour_id", tours.map((t) => t.id))
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    incoming = data as unknown as TourRequest[];
+  }
+
+  return {
+    profile: profile.data as Profile | null,
+    hosted: tours,
+    incoming,
+    applied: applied.data as unknown as TourRequest[],
+  };
+}
 
 export default function DashboardPage() {
   const router = useRouter();
-  const supabase = createClient();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
 
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [hostedTours, setHostedTours] = useState<Tour[]>([]);
-  const [incomingRequests, setIncomingRequests] = useState<TourRequest[]>([]);
-  const [myApplications, setMyApplications] = useState<TourRequest[]>([]);
+  const load = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const next = await loadDashboard(userId);
+      setData(next);
+      setError("");
+    } catch (err) {
+      setError(errorMessage(err, "We couldn't load your trips. Reload to try again."));
+    }
+  }, [userId]);
 
   useEffect(() => {
-    async function loadDashboard() {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          router.push("/login");
-          return;
-        }
-
-        // 1. Load Profile
-        const { data: p } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .single();
-        if (p) setProfile(p as Profile);
-
-        // 2. Load Hosted Tours
-        const { data: tours } = await supabase
-          .from("tours")
-          .select("*")
-          .eq("creator_id", user.id)
-          .order("created_at", { ascending: false });
-
-        if (tours) setHostedTours(tours as Tour[]);
-
-        // 3. Load Incoming Requests for user's tours
-        const tourIds = tours?.map((t) => t.id) || [];
-        if (tourIds.length > 0) {
-          const { data: reqs } = await supabase
-            .from("tour_requests")
-            .select(`
-              *,
-              profiles:applicant_id (
-                id,
-                full_name,
-                university_name,
-                department,
-                is_verified,
-                phone_number
-              ),
-              tours:tour_id (
-                title
-              )
-            `)
-            .in("tour_id", tourIds)
-            .order("created_at", { ascending: false });
-
-          if (reqs) setIncomingRequests(reqs as TourRequest[]);
-        }
-
-        // 4. Load My Applications to other tours
-        const { data: apps } = await supabase
-          .from("tour_requests")
-          .select(`
-            *,
-            tours:tour_id (
-              id,
-              title,
-              destination,
-              departure_date,
-              return_date,
-              estimated_budget_bdt
-            )
-          `)
-          .eq("applicant_id", user.id)
-          .order("created_at", { ascending: false });
-
-        if (apps) setMyApplications(apps as TourRequest[]);
-      } catch (e) {
-        console.error("Dashboard load error", e);
-      } finally {
-        setLoading(false);
-      }
+    if (authLoading) return;
+    if (!userId) {
+      router.replace("/login");
+      return;
     }
+    let active = true;
+    loadDashboard(userId).then(
+      (next) => active && setData(next),
+      (err) => active && setError(errorMessage(err, "We couldn't load your trips. Reload to try again."))
+    );
+    return () => {
+      active = false;
+    };
+  }, [authLoading, userId, router]);
 
-    loadDashboard();
-  }, [supabase, router]);
-
-  const updateRequestStatus = async (requestId: string, status: "accepted" | "rejected") => {
+  const answer = async (id: string, status: "accepted" | "rejected") => {
+    setBusyId(id);
+    setError("");
     try {
-      const { error } = await supabase
+      const { data: changed, error } = await createClient()
         .from("tour_requests")
         .update({ status })
-        .eq("id", requestId);
-
-      if (!error) {
-        setIncomingRequests((prev) =>
-          prev.map((r) => (r.id === requestId ? { ...r, status } : r))
-        );
-      }
-    } catch (e) {
-      console.error(e);
+        .eq("id", id)
+        .select("id");
+      if (error) throw error;
+      if (changed.length === 0) throw new Error("That request no longer exists. Reload the page.");
+      await load();
+    } catch (err) {
+      setError(errorMessage(err, "Your answer wasn't saved. Try again."));
     }
+    setBusyId("");
   };
 
-  if (loading) {
-    return <div className="py-20 text-center text-slate-400">Loading your travel dashboard...</div>;
+  if (!data) {
+    if (!error) return <Loading>Loading your trips…</Loading>;
+    return (
+      <div className="container-page py-12">
+        <Notice kind="error">{error}</Notice>
+      </div>
+    );
   }
 
+  const { profile, hosted, incoming, applied } = data;
+  const waiting = incoming.filter((r) => r.status === "pending").length;
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-      {/* Top Banner */}
-      <div className="p-6 sm:p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-              Hello, {profile?.full_name || "Campus Traveler"} 👋
-            </h1>
-            {profile?.is_verified && (
-              <span className="p-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 rounded-full">
-                <ShieldCheck className="w-4 h-4" />
-              </span>
+    <div className="container-page space-y-14 py-10">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-4xl sm:text-5xl">My trips</h1>
+            {profile && (
+              <p className="mt-1 text-muted">
+                {profile.full_name} {profile.is_verified && <VerifiedMark />}
+                <br />
+                {[profile.department, profile.university_name].filter(Boolean).join(", ")}
+              </p>
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {profile?.university_name} {profile?.department ? `• ${profile.department}` : ""}
-          </p>
+          {profile?.is_verified && (
+            <Link href="/tours/create" className="btn btn-primary">
+              Plan a trip
+            </Link>
+          )}
         </div>
-
-        <Link
-          href="/tours/create"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-md"
-        >
-          <Plus className="w-4 h-4" />
-          Plan New Tour
-        </Link>
+        {error && <Notice kind="error">{error}</Notice>}
+        {!profile && (
+          <Notice kind="warning">This account has no student details. Sign up with another email to add them.</Notice>
+        )}
+        {profile && !profile.is_verified && <VerificationPanel profile={profile} onSubmitted={load} />}
       </div>
 
-      {/* Incoming Requests on My Hosted Tours */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Users className="w-5 h-5 text-emerald-600" />
-          Incoming Join Requests ({incomingRequests.filter((r) => r.status === "pending").length} pending)
-        </h2>
+      {hosted.length > 0 && (
+        <section>
+          <h2 className="mb-5 text-3xl">Requests to join your trips{waiting > 0 && ` (${waiting} new)`}</h2>
+          {incoming.length === 0 ? (
+            <p className="text-muted">Nobody has asked yet. Share your trip&apos;s link to get the word out.</p>
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {incoming.map((request) => (
+                <li key={request.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:gap-8">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-xl font-bold">
+                      {request.profiles?.full_name} {request.profiles?.is_verified && <VerifiedMark />}
+                    </h3>
+                    <p className="text-base text-muted">
+                      {[request.profiles?.department, request.profiles?.university_name].filter(Boolean).join(", ")}
+                    </p>
+                    {request.message && (
+                      <p className="mt-3 max-w-[70ch] break-words whitespace-pre-line">{request.message}</p>
+                    )}
+                    <p className="mt-3 text-base text-muted">
+                      For{" "}
+                      <Link href={`/tours/${request.tour_id}`} className="link">
+                        {request.tours?.title}
+                      </Link>
+                    </p>
+                  </div>
+                  {request.status === "pending" ? (
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        disabled={busyId !== ""}
+                        onClick={() => answer(request.id, "accepted")}
+                        className="btn btn-primary"
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId !== ""}
+                        onClick={() => answer(request.id, "rejected")}
+                        className="btn btn-secondary"
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  ) : (
+                    <RequestStatus status={request.status} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
-        {incomingRequests.length === 0 ? (
-          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
-            No incoming join requests yet. When students apply to your tours, they will appear here.
-          </div>
+      <section>
+        <h2 className="mb-5 text-3xl">Trips you host</h2>
+        {hosted.length === 0 ? (
+          <p className="text-muted">You aren&apos;t hosting any trips.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {incomingRequests.map((req) => (
-              <div
-                key={req.id}
-                className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-white">
-                      {req.profiles?.full_name}
-                    </h4>
-                    <span className="text-xs text-slate-500">
-                      {req.profiles?.university_name}
-                    </span>
-                  </div>
-
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${
-                      req.status === "accepted"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : req.status === "rejected"
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {req.status}
-                  </span>
-                </div>
-
-                <div className="text-xs text-slate-600 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800">
-                  <span className="font-bold block text-slate-500 text-[10px] uppercase">Message:</span>
-                  &quot;{req.message}&quot;
-                </div>
-
-                <p className="text-[11px] text-slate-400">
-                  Applying for: <strong>{req.tours?.title}</strong>
-                </p>
-
-                {req.status === "pending" && (
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                      onClick={() => updateRequestStatus(req.id, "accepted")}
-                      className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" /> Accept
-                    </button>
-                    <button
-                      onClick={() => updateRequestStatus(req.id, "rejected")}
-                      className="flex-1 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1"
-                    >
-                      <X className="w-3.5 h-3.5" /> Decline
-                    </button>
-                  </div>
+          <ul className="panel divide-y divide-line">
+            {hosted.map((tour) => (
+              <TripRow key={tour.id} tour={tour}>
+                {tour.status !== "open" && (
+                  <span className="shrink-0 font-semibold text-muted capitalize">{tour.status}</span>
                 )}
-              </div>
+              </TripRow>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
 
-      {/* Tours I Have Created */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-emerald-600" />
-          My Hosted Tours ({hostedTours.length})
-        </h2>
-
-        {hostedTours.length === 0 ? (
-          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
-            You haven&apos;t posted any tours yet. Click &quot;Plan New Tour&quot; above to create one!
-          </div>
+      <section>
+        <h2 className="mb-5 text-3xl">Trips you asked to join</h2>
+        {applied.length === 0 ? (
+          <p className="text-muted">
+            You haven&apos;t asked to join any trips.{" "}
+            <Link href="/tours" className="link">
+              Find a trip
+            </Link>
+          </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {hostedTours.map((t) => (
-              <div
-                key={t.id}
-                className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between"
-              >
-                <div className="space-y-1">
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1">
-                    {t.title}
-                  </h4>
-                  <div className="flex items-center gap-3 text-xs text-slate-500">
-                    <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-emerald-600" />{t.destination}</span>
-                    <span>৳ {t.estimated_budget_bdt}</span>
-                  </div>
-                </div>
-
-                <Link
-                  href={`/tours/${t.id}`}
-                  className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white rounded-xl text-xs font-bold transition-colors"
-                >
-                  View
-                </Link>
-              </div>
-            ))}
-          </div>
+          <ul className="panel divide-y divide-line">
+            {applied.map(
+              (request) =>
+                request.tours && (
+                  <TripRow key={request.id} tour={request.tours}>
+                    <RequestStatus status={request.status} />
+                  </TripRow>
+                )
+            )}
+          </ul>
         )}
-      </div>
-
-      {/* Tours I Have Applied To */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <MapPin className="w-5 h-5 text-emerald-600" />
-          Tours I Applied To ({myApplications.length})
-        </h2>
-
-        {myApplications.length === 0 ? (
-          <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
-            You haven&apos;t requested to join any tours yet. Browse tours to find your adventure!
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {myApplications.map((app) => (
-              <div
-                key={app.id}
-                className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between"
-              >
-                <div className="space-y-1">
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1">
-                    {app.tours?.title}
-                  </h4>
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${
-                      app.status === "accepted"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : app.status === "rejected"
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    Status: {app.status}
-                  </span>
-                </div>
-
-                <Link
-                  href={`/tours/${app.tours?.id}`}
-                  className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white rounded-xl text-xs font-bold transition-colors"
-                >
-                  Details
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      </section>
     </div>
+  );
+}
+
+function TripRow({ tour, children }: { tour: Tour; children: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-5">
+      <div className="min-w-0">
+        <h3 className="text-xl font-bold">
+          <Link href={`/tours/${tour.id}`} className="underline-offset-4 hover:underline">
+            {tour.title}
+          </Link>
+        </h3>
+        <p className="text-base text-muted">
+          {tour.destination}, {formatDateRange(tour.departure_date, tour.return_date)},{" "}
+          {formatTaka(tour.estimated_budget_bdt)} each
+        </p>
+      </div>
+      {children}
+    </li>
   );
 }
