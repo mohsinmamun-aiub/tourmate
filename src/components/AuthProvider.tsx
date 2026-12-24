@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { loadProfile } from "@/lib/profile";
+import { isVerified, loadProfile } from "@/lib/profile";
 import { isAdminEmail } from "@/lib/constants/admin";
 import type { Profile } from "@/types";
 
@@ -52,7 +52,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     () => ({
       user,
       profile,
-      isMember: Boolean(profile?.is_verified) || isAdminEmail(user?.email),
+      isMember: isVerified(profile) || isAdminEmail(user?.email),
       loading,
       refresh,
     }),

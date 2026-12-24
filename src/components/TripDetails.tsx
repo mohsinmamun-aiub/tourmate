@@ -14,7 +14,7 @@ import {
   localDay,
   tripLength,
 } from "@/lib/format";
-import { TOUR_COLUMNS } from "@/lib/profile";
+import { isVerified, PUBLIC_PROFILE_COLUMNS, TOUR_COLUMNS } from "@/lib/profile";
 import type { Tour, TourRequest } from "@/types";
 import { useAuth } from "./AuthProvider";
 import MembersOnly from "./MembersOnly";
@@ -53,7 +53,7 @@ export default function TripDetails() {
           supabase
             .from("tours")
             .select(
-              `${TOUR_COLUMNS}, profiles:creator_id (id, full_name, university_name, department, is_verified, created_at)`
+              `${TOUR_COLUMNS}, profiles:creator_id (${PUBLIC_PROFILE_COLUMNS})`
             )
             .eq("id", id)
             .maybeSingle(),
@@ -126,7 +126,7 @@ export default function TripDetails() {
           <p className="mt-3 text-muted">
             Hosted by{" "}
             <span className="font-semibold text-ink">{host?.full_name ?? "a student"}</span>{" "}
-            {host?.is_verified && !sample && <VerifiedMark />}
+            {isVerified(host) && !sample && <VerifiedMark />}
             {host && (
               <>
                 <br />
@@ -232,7 +232,7 @@ function JoinPanel({
     return <p>{tour.status === "full" ? "This trip is full." : "This trip is no longer taking requests."}</p>;
   }
 
-  if (!sample && !profile?.is_verified) {
+  if (!sample && !isVerified(profile)) {
     return (
       <>
         <p>You can ask to join once you&apos;re verified as a student.</p>

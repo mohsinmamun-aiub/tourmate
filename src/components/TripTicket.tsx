@@ -9,6 +9,7 @@ import {
   GROUP_LABELS,
   tripLength,
 } from "@/lib/format";
+import { isVerified } from "@/lib/profile";
 import type { Tour } from "@/types";
 import { VerifiedMark } from "./ui";
 
@@ -35,7 +36,7 @@ export default function TripTicket({ tour }: { tour: Tour }) {
           <p className="mt-1 text-base text-muted">
             {host ? (
               <>
-                {host.full_name}, {host.university_name} {host.is_verified && !isSampleTour(tour.id) && <VerifiedMark />}
+                {host.full_name}, {host.university_name} {isVerified(host) && !isSampleTour(tour.id) && <VerifiedMark />}
               </>
             ) : (
               "Student host"

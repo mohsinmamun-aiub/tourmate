@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { POPULAR_DESTINATIONS } from "@/lib/constants/universities";
 import { errorMessage, GROUP_LABELS, isWhatsAppLink, localDay } from "@/lib/format";
+import { isVerified } from "@/lib/profile";
 import { useAuth } from "@/components/AuthProvider";
 import { Field, Loading, Notice } from "@/components/ui";
 
@@ -25,12 +26,12 @@ export default function CreateTourPage() {
 
   if (loading || !user) return <Loading>Loading…</Loading>;
 
-  if (!profile?.is_verified) {
+  if (!isVerified(profile)) {
     return (
       <div className="container-page max-w-2xl py-12">
         <h1 className="text-4xl">Plan a trip</h1>
         <p className="mt-4 mb-6 text-xl">
-          Only verified students can post trips. Check where your verification stands, or upload your student ID.
+          Only verified students can post trips. Check where your verification stands, or send your student ID and selfie.
         </p>
         <Link href="/dashboard" className="btn btn-primary">
           Go to My trips

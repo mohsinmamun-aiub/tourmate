@@ -6,6 +6,7 @@ import { Suspense, useState, type ComponentProps } from "react";
 import { Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isAdminEmail } from "@/lib/constants/admin";
+import { isVerified } from "@/lib/profile";
 import { useAuth } from "./AuthProvider";
 import Logo from "./Logo";
 import { VerifiedMark } from "./ui";
@@ -54,7 +55,7 @@ export default function Navbar() {
   const account = loading ? null : user ? (
     <>
       <span className="max-w-48 truncate text-muted">
-        {profile?.full_name ?? user.email} {profile?.is_verified && <VerifiedMark />}
+        {profile?.full_name ?? user.email} {isVerified(profile) && <VerifiedMark />}
       </span>
       <button type="button" onClick={logOut} className="btn btn-secondary">
         Log out

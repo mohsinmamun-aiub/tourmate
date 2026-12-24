@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage, formatDateRange, formatTaka } from "@/lib/format";
-import { TOUR_COLUMNS } from "@/lib/profile";
+import { isVerified, needsIdCheck, PUBLIC_PROFILE_COLUMNS, TOUR_COLUMNS } from "@/lib/profile";
 import type { Profile, Tour, TourRequest } from "@/types";
 import { useAuth } from "@/components/AuthProvider";
 import { Loading, Notice, RequestStatus, VerifiedMark } from "@/components/ui";
@@ -38,7 +38,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
     const { data, error } = await supabase
       .from("tour_requests")
       .select(
-        "*, profiles:applicant_id (id, full_name, university_name, department, is_verified, created_at), tours:tour_id (title)"
+        `*, profiles:applicant_id (${PUBLIC_PROFILE_COLUMNS}), tours:tour_id (title)`
       )
       .in("tour_id", tours.map((t) => t.id))
       .order("created_at", { ascending: false });
@@ -127,13 +127,13 @@ export default function DashboardPage() {
             <h1 className="text-4xl sm:text-5xl">My trips</h1>
             {profile && (
               <p className="mt-1 text-muted">
-                {profile.full_name} {profile.is_verified && <VerifiedMark />}
+                {profile.full_name} {isVerified(profile) && <VerifiedMark />}
                 <br />
                 {[profile.department, profile.university_name].filter(Boolean).join(", ")}
               </p>
             )}
           </div>
-          {profile?.is_verified && (
+          {isVerified(profile) && (
             <Link href="/tours/create" className="btn btn-primary">
               Plan a trip
             </Link>
@@ -143,7 +143,7 @@ export default function DashboardPage() {
         {!profile && (
           <Notice kind="warning">This account has no student details. Sign up with another email to add them.</Notice>
         )}
-        {profile && !profile.is_verified && <VerificationPanel profile={profile} onSubmitted={load} />}
+        {profile && needsIdCheck(profile) && <VerificationPanel profile={profile} onSubmitted={load} />}
       </div>
 
       {hosted.length > 0 && (
@@ -157,7 +157,7 @@ export default function DashboardPage() {
                 <li key={request.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:gap-8">
                   <div className="min-w-0 flex-1">
                     <h3 className="text-xl font-bold">
-                      {request.profiles?.full_name} {request.profiles?.is_verified && <VerifiedMark />}
+                      {request.profiles?.full_name} {isVerified(request.profiles) && <VerifiedMark />}
                     </h3>
                     <p className="text-base text-muted">
                       {[request.profiles?.department, request.profiles?.university_name].filter(Boolean).join(", ")}
