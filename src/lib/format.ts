@@ -44,11 +44,20 @@ export const GROUP_LABELS: Record<Tour["gender_preference"], string> = {
 
 export const isWhatsAppLink = (url: string) => url.startsWith("https://chat.whatsapp.com/");
 
+/** Supabase Auth error codes whose own wording wouldn't help a student. */
+const AUTH_MESSAGES: Record<string, string> = {
+  email_not_confirmed: "Confirm your email first. Type the code we sent you.",
+  otp_expired: "That code is wrong or has expired. Check it, or send a new one.",
+  over_email_send_rate_limit: "Too many emails were sent just now. Wait a while, then try again.",
+  email_address_not_authorized: "We can't send email to this address right now. Try again later.",
+};
+
 export function errorMessage(error: unknown, fallback: string) {
   const message =
     error && typeof error === "object" && "message" in error ? String(error.message) : "";
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
     return "We can't reach the server. Check your connection and try again.";
   }
-  return message || fallback;
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  return AUTH_MESSAGES[code] || message || fallback;
 }
