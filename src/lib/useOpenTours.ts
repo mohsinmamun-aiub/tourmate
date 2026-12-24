@@ -5,7 +5,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
 import { getSampleTours } from "@/lib/constants/sampleTours";
 import { localDay } from "@/lib/format";
-import { TOUR_COLUMNS } from "@/lib/profile";
+import { PUBLIC_PROFILE_COLUMNS, TOUR_COLUMNS } from "@/lib/profile";
 import type { Tour } from "@/types";
 
 /**
@@ -35,7 +35,7 @@ export function useOpenTours() {
         const { data, error } = await createClient()
           .from("tours")
           .select(
-            `${TOUR_COLUMNS}, profiles:creator_id (id, full_name, university_name, department, is_verified, created_at)`
+            `${TOUR_COLUMNS}, profiles:creator_id (${PUBLIC_PROFILE_COLUMNS})`
           )
           .eq("status", "open")
           .gte("departure_date", localDay())

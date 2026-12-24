@@ -7,6 +7,9 @@ export interface Profile {
   is_verified: boolean;
   verification_method?: 'edu_email' | 'id_card';
   id_card_url?: string | null;
+  selfie_url?: string | null;
+  /** YYYY-MM-DD. Verification lasts a year; use isVerified() rather than is_verified alone. */
+  verified_until?: string | null;
   verification_note?: string | null;
   gender?: 'male' | 'female' | 'other';
   phone_number?: string;

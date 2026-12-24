@@ -64,9 +64,8 @@ export default function RegisterPage() {
           is yours.
         </p>
         <p className="mt-3 text-muted">
-          {emailUniversity
-            ? "That also verifies you as a student, so you can see and join trips straight away."
-            : "Then log in and upload a photo of your student ID. You'll see trips once we've approved it."}
+          Then log in and send a photo of your student ID and a selfie holding it. You&apos;ll see trips once
+          we&apos;ve approved them.
         </p>
         <Link href="/login" className="btn btn-primary mt-6">
           Log in
@@ -78,7 +77,7 @@ export default function RegisterPage() {
   return (
     <div className="container-page max-w-2xl py-12">
       <h1 className="text-4xl">Sign up</h1>
-      <p className="mt-3 text-xl">Only for students at universities and colleges in Bangladesh.</p>
+      <p className="mt-3 text-xl">Only for students at universities and colleges in Bangladesh. We check every student ID.</p>
       <p className="mt-2 text-muted">
         Already have an account?{" "}
         <Link href="/login" className="link">
@@ -90,7 +89,7 @@ export default function RegisterPage() {
         <Field
           id="email"
           label="Email"
-          hint="Use your university email if you have one. It's the fastest way to get verified."
+          hint="Use your university email if you have one. It helps us check you're a student."
         >
           <input
             id="email"
@@ -103,18 +102,6 @@ export default function RegisterPage() {
             className="field"
           />
         </Field>
-        {/.+@.+\..+/.test(email) &&
-          (emailUniversity ? (
-            <Notice kind="success">
-              We recognise this {emailUniversity.shortName} email. Confirming it verifies you, with no ID photo needed.
-            </Notice>
-          ) : (
-            <Notice>
-              You can use this email, but you&apos;ll need to upload your student ID after you log in. You won&apos;t
-              see any trips until we&apos;ve approved it.
-            </Notice>
-          ))}
-
         <Field id="password" label="Password" hint="At least 8 characters.">
           <input
             id="password"

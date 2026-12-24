@@ -4,24 +4,35 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isAdminEmail } from "@/lib/constants/admin";
-import { errorMessage } from "@/lib/format";
+import { errorMessage, formatDateRange } from "@/lib/format";
 import type { Profile } from "@/types";
 import { useAuth } from "@/components/AuthProvider";
 import { Field, Loading, Notice } from "@/components/ui";
 
-type PendingStudent = Profile & { photoUrl?: string };
+type PendingStudent = Profile & {
+  email: string;
+  /** Set when the confirmed email belongs to a university we know. */
+  email_university: string | null;
+  idPhoto?: string;
+  selfie?: string;
+};
 
 async function loadQueue(): Promise<PendingStudent[]> {
   const supabase = createClient();
-  const { data, error } = await supabase.rpc("admin_pending_profiles");
+  const { data, error } = await supabase.rpc("admin_review_queue");
   if (error) throw error;
-  const students = data as Profile[];
+  const students = data as PendingStudent[];
 
-  // ID photos are private, so each gets a link that stops working after 10 minutes.
+  // The photos are private, so each gets a link that stops working after 10 minutes.
   return Promise.all(
     students.map(async (student) => {
-      const { data } = await supabase.storage.from("id-cards").createSignedUrl(student.id_card_url!, 600);
-      return { ...student, photoUrl: data?.signedUrl };
+      const [idPhoto, selfie] = await Promise.all(
+        [student.id_card_url!, student.selfie_url!].map(async (path) => {
+          const { data } = await supabase.storage.from("id-cards").createSignedUrl(path, 600);
+          return data?.signedUrl;
+        })
+      );
+      return { ...student, idPhoto, selfie };
     })
   );
 }
@@ -75,15 +86,23 @@ export default function AdminVerifyPage() {
     setError("");
     setDone("");
     try {
-      const { error } = await createClient().rpc("admin_review_profile", {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("admin_review_profile", {
         p_profile_id: student.id,
         p_approve: approve,
         p_note: note || null,
       });
       if (error) throw error;
       setStudents((queue) => queue?.filter((s) => s.id !== student.id) ?? null);
-      if (approve) setVerified((members) => [...members, { ...student, is_verified: true }]);
-      setDone(approve ? `${student.full_name} is verified.` : `${student.full_name} was asked for a new photo.`);
+      // The decision is saved, so the photos are no longer needed.
+      const { data: deleted, error: deleteError } = await supabase.storage
+        .from("id-cards")
+        .remove([student.id_card_url!, student.selfie_url!]);
+      if (deleteError || deleted.length < 2) {
+        setError("Your decision was saved, but the photos weren't deleted. Remove them in Supabase, under Storage.");
+      }
+      if (approve) setVerified(await loadVerified());
+      setDone(approve ? `${student.full_name} is verified.` : `${student.full_name} was asked for new photos.`);
     } catch (err) {
       setError(errorMessage(err, "Your decision wasn't saved. Try again."));
     }
@@ -135,7 +154,7 @@ export default function AdminVerifyPage() {
                       {student.student_id && `, ID ${student.student_id}`}
                     </p>
                     <p className="text-base text-muted">
-                      Verified by {student.verification_method === "edu_email" ? "university email" : "student ID"}
+                      Verified until {formatDateRange(student.verified_until!, student.verified_until!)}
                     </p>
                   </div>
                   <button type="button" onClick={() => revoke(student)} className="btn btn-secondary">
@@ -168,38 +187,38 @@ function StudentReview({
   };
 
   const facts = [
+    { label: "Email", value: student.email },
+    {
+      label: "Email check",
+      value: student.email_university ? `Belongs to ${student.email_university}` : "Not a known university email",
+    },
     { label: "University", value: student.university_name },
     { label: "Student ID", value: student.student_id },
     { label: "Department", value: student.department },
-    { label: "Gender", value: student.gender },
+    { label: "Gender", value: student.gender && student.gender[0].toUpperCase() + student.gender.slice(1) },
     { label: "Phone", value: student.phone_number },
   ].filter((fact) => fact.value);
 
   return (
     <li className="panel grid gap-6 p-5 md:grid-cols-2">
-      {student.photoUrl ? (
-        <a href={student.photoUrl} target="_blank" rel="noreferrer" className="block">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a private, short-lived link */}
-          <img
-            src={student.photoUrl}
-            alt={`Student ID of ${student.full_name}. Opens full size.`}
-            className="h-72 w-full rounded-lg bg-sunken object-contain"
-          />
-        </a>
-      ) : (
-        <Notice kind="warning">The photo couldn&apos;t be opened. Ask for a new one.</Notice>
-      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Photo src={student.idPhoto} label="student ID" />
+        <Photo src={student.selfie} label="selfie" />
+      </div>
       <div className="space-y-5">
         <h2 className="text-2xl">{student.full_name}</h2>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
           {facts.map(({ label, value }) => (
             <div key={label} className="contents">
               <dt className="text-muted">{label}</dt>
-              <dd className="font-semibold first-letter:uppercase">{value}</dd>
+              <dd className="min-w-0 font-semibold break-words">{value}</dd>
             </div>
           ))}
         </dl>
-        <Field id={`note-${student.id}`} label="Reason, if asking for a new photo" optional>
+        <p className="text-base text-muted">
+          Is it the same face on both photos? Is the card in date, and do the name, university and number match?
+        </p>
+        <Field id={`note-${student.id}`} label="Reason, if asking for new photos" optional>
           <input
             id={`note-${student.id}`}
             value={note}
@@ -213,10 +232,21 @@ function StudentReview({
             Verify student
           </button>
           <button type="button" disabled={busy} onClick={() => decide(false)} className="btn btn-secondary">
-            Ask for a new photo
+            Ask for new photos
           </button>
         </div>
       </div>
     </li>
+  );
+}
+
+function Photo({ src, label }: { src?: string; label: string }) {
+  if (!src) return <Notice kind="warning">The {label} couldn&apos;t be opened. Ask for new photos.</Notice>;
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="link block">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a private, short-lived link */}
+      <img src={src} alt="" className="mb-1 h-72 w-full rounded-lg bg-sunken object-contain" />
+      Open {label}
+    </a>
   );
 }

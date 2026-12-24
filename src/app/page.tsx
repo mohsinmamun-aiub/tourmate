@@ -7,7 +7,7 @@ import { POPULAR_DESTINATIONS } from "@/lib/constants/universities";
 const STEPS = [
   {
     title: "Prove you're a student",
-    text: "Sign up with your university email, or upload a photo of your student ID for us to check. Nobody sees trips before that.",
+    text: "Send a photo of your student ID and a selfie holding it. A person checks every student, and nobody sees trips before that.",
   },
   {
     title: "Pick a trip or post one",
