@@ -1,0 +1,54 @@
+import type { Tour } from "@/types";
+
+/** Dates come from the database as YYYY-MM-DD; read them as UTC so no timezone can shift the day. */
+const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
+const format = (day: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(toDate(day));
+
+export const formatDay = (day: string) => format(day, { day: "numeric" });
+export const formatMonth = (day: string) => format(day, { month: "short" });
+export const formatWeekday = (day: string) => format(day, { weekday: "short" });
+
+export function formatDateRange(start: string, end: string) {
+  const last = format(end, { day: "numeric", month: "short", year: "numeric" });
+  if (start === end) return last;
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const first = sameMonth
+    ? formatDay(start)
+    : format(start, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  return `${first} – ${last}`;
+}
+
+export function tripLength(start: string, end: string) {
+  const days = Math.round((toDate(end).getTime() - toDate(start).getTime()) / 86_400_000) + 1;
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+export const formatTaka = (amount: number) => `৳${amount.toLocaleString("en-IN")}`;
+
+/** YYYY-MM-DD in the visitor's own timezone, optionally some days ahead. */
+export function localDay(daysAhead = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export const GROUP_LABELS: Record<Tour["gender_preference"], string> = {
+  any: "Mixed group",
+  female_only: "Women only",
+  male_only: "Men only",
+};
+
+export const isWhatsAppLink = (url: string) => url.startsWith("https://chat.whatsapp.com/");
+
+export function errorMessage(error: unknown, fallback: string) {
+  const message =
+    error && typeof error === "object" && "message" in error ? String(error.message) : "";
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return "We can't reach the server. Check your connection and try again.";
+  }
+  return message || fallback;
+}

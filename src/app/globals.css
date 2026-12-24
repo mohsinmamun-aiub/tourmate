@@ -1,26 +1,231 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --page: #f4f7f8;
+  --surface: #ffffff;
+  --sunken: #e9eff0;
+  --ink: #10262b;
+  --muted: #52676c;
+  --line: #d3dee0;
+  --field-line: #7d9196;
+  --brand: #006a4e;
+  --brand-hover: #00533d;
+  --on-brand: #ffffff;
+  --brand-text: #006a4e;
+  --brand-soft: #dff0e9;
+  --band: #004d3a;
+  --marigold: #ffc53d;
+  --warn-soft: #fff1cc;
+  --warn-text: #704a00;
+  --danger: #b3261e;
+  --danger-soft: #fce8e6;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --page: #0c1b1f;
+    --surface: #132529;
+    --sunken: #1c3136;
+    --ink: #e9f1f1;
+    --muted: #a0b4b8;
+    --line: #294046;
+    --field-line: #6d858b;
+    --brand: #3fbf94;
+    --brand-hover: #62d2ac;
+    --on-brand: #04231a;
+    --brand-text: #62d2ac;
+    --brand-soft: #143d32;
+    --band: #003d2e;
+    --warn-soft: #3b2e0c;
+    --warn-text: #ffd97a;
+    --danger: #ff9d94;
+    --danger-soft: #44201d;
+    color-scheme: dark;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-band: var(--band);
+  --color-marigold: var(--marigold);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-text: var(--warn-text);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  h1,
+  h2 {
+    font-stretch: 88%;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    transition: background-color 0.15s;
+  }
+
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--field-line);
+    color: var(--ink);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--sunken);
+  }
+
+  .btn-marigold {
+    background: var(--marigold);
+    color: #2b1d00;
+  }
+
+  .btn-marigold:hover:not(:disabled) {
+    background: #ffd56e;
+  }
+
+  .link {
+    color: var(--brand-text);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--field-line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    line-height: 1.4;
+  }
+
+  select.field {
+    height: 2.75rem;
+    padding-block: 0;
+  }
+
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.85;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  /* A trip is drawn as a ticket: date stub, perforation, details. */
+  .ticket {
+    position: relative;
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .ticket:has(a:hover) {
+    border-color: var(--brand-text);
+  }
+
+  .ticket-stub {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-right: 2px dashed var(--line);
+    border-radius: 0.7rem 0 0 0.7rem;
+    background: var(--marigold);
+    color: #2b1d00;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

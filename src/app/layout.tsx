@@ -1,38 +1,40 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Anek_Bangla } from "next/font/google";
+import AuthProvider from "@/components/AuthProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+// Covers Bangla and the ৳ sign as well as Latin.
+const anek = Anek_Bangla({
+  variable: "--font-anek",
+  subsets: ["latin", "bengali"],
+  axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
-  title: "TourMate BD | Student Tourmates Across Bangladesh",
-  description: "Find verified university & college travel buddies for safe, budget-friendly tours in Bangladesh.",
+  title: { default: "TourMate BD: group trips for students", template: "%s | TourMate BD" },
+  description:
+    "Find verified university and college students to travel with, and split the cost of trips around Bangladesh.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+    <html lang="en" className={`${anek.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:bg-surface focus:p-3"
+        >
+          Skip to content
+        </a>
+        <AuthProvider>
+          <Navbar />
+          <main id="content" className="flex-1">
+            {children}
+          </main>
+          <Footer />
+        </AuthProvider>
       </body>
     </html>
   );
