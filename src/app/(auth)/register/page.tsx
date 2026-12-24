@@ -7,10 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import { BD_UNIVERSITIES, universityForEmail } from "@/lib/constants/universities";
 import { errorMessage } from "@/lib/format";
 import type { SignupDetails } from "@/lib/profile";
+import { useAuth } from "@/components/AuthProvider";
+import ConfirmEmail from "@/components/ConfirmEmail";
 import { Field, Notice } from "@/components/ui";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [university, setUniversity] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,19 +43,24 @@ export default function RegisterPage() {
       const { data, error } = await createClient().auth.signUp({
         email: email.trim(),
         password: String(form.get("password")),
-        options: { data: details, emailRedirectTo: `${window.location.origin}/dashboard` },
+        options: { data: details },
       });
       if (error) throw error;
       if (data.user?.identities?.length === 0) {
         throw new Error("This email already has an account. Log in instead.");
       }
 
-      if (data.session) router.push("/dashboard");
-      else setConfirmEmail(email.trim());
+      if (data.session) {
+        // The dashboard sends anyone without a loaded account back to /login, so load it first.
+        await refresh();
+        router.push("/dashboard");
+      } else {
+        setConfirmEmail(email.trim());
+      }
     } catch (err) {
       setError(errorMessage(err, "We couldn't create your account. Try again."));
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   if (confirmEmail) {
@@ -60,16 +68,19 @@ export default function RegisterPage() {
       <div className="container-page max-w-2xl py-12 sm:py-20">
         <h1 className="text-4xl">Check your email</h1>
         <p className="mt-4 text-xl">
-          We sent a link to <strong className="break-words">{confirmEmail}</strong>. Open it to confirm the address
-          is yours.
+          We sent a code to <strong className="break-words">{confirmEmail}</strong>. Type it here to
+          confirm the address is yours.
         </p>
         <p className="mt-3 text-muted">
-          Then log in and send a photo of your student ID and a selfie holding it. You&apos;ll see trips once
+          Next, you&apos;ll send a photo of your student ID and a selfie holding it. You&apos;ll see trips once
           we&apos;ve approved them.
         </p>
-        <Link href="/login" className="btn btn-primary mt-6">
-          Log in
-        </Link>
+        <div className="mt-6 max-w-md">
+          <ConfirmEmail email={confirmEmail} />
+        </div>
+        <button type="button" onClick={() => setConfirmEmail("")} className="link mt-6">
+          Use a different email
+        </button>
       </div>
     );
   }

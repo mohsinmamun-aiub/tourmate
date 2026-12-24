@@ -3,29 +3,39 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/format";
+import { useAuth } from "@/components/AuthProvider";
+import ConfirmEmail from "@/components/ConfirmEmail";
 import { Field, Notice } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState("");
 
   const logIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setUnconfirmedEmail("");
     try {
       const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
+      // The dashboard sends anyone without a loaded account back to /login, so load it first.
+      await refresh();
       router.push("/dashboard");
+      setPassword("");
     } catch (err) {
+      if (isAuthError(err) && err.code === "email_not_confirmed") setUnconfirmedEmail(email.trim());
       setError(errorMessage(err, "We couldn't log you in. Try again."));
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   return (
@@ -59,6 +69,11 @@ export default function LoginPage() {
           {loading ? "Logging in…" : "Log in"}
         </button>
       </form>
+      {unconfirmedEmail && (
+        <div className="mt-6">
+          <ConfirmEmail key={unconfirmedEmail} email={unconfirmedEmail} />
+        </div>
+      )}
       <p className="mt-6">
         New here?{" "}
         <Link href="/register" className="link">
