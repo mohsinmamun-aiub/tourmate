@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { BD_UNIVERSITIES, universityForEmail } from "@/lib/constants/universities";
+import { BD_UNIVERSITIES, isStudentEmail, universityForEmail } from "@/lib/constants/universities";
 import { errorMessage } from "@/lib/format";
 import type { SignupDetails } from "@/lib/profile";
 import { useAuth } from "@/components/AuthProvider";
@@ -72,8 +72,9 @@ export default function RegisterPage() {
           confirm the address is yours.
         </p>
         <p className="mt-3 text-muted">
-          Next, you&apos;ll send a photo of your student ID and a selfie holding it. You&apos;ll see trips once
-          we&apos;ve approved them.
+          {isStudentEmail(confirmEmail)
+            ? "That verifies you as a student, so you can see and join trips straight away."
+            : "Next, you'll send a photo of your student ID and a selfie holding it. You'll see trips once we've approved them."}
         </p>
         <div className="mt-6 max-w-md">
           <ConfirmEmail email={confirmEmail} />
@@ -88,7 +89,7 @@ export default function RegisterPage() {
   return (
     <div className="container-page max-w-2xl py-12">
       <h1 className="text-4xl">Sign up</h1>
-      <p className="mt-3 text-xl">Only for students at universities and colleges in Bangladesh. We check every student ID.</p>
+      <p className="mt-3 text-xl">Only for students at universities and colleges in Bangladesh.</p>
       <p className="mt-2 text-muted">
         Already have an account?{" "}
         <Link href="/login" className="link">
@@ -100,7 +101,11 @@ export default function RegisterPage() {
         <Field
           id="email"
           label="Email"
-          hint="Use your university email if you have one. It helps us check you're a student."
+          hint={
+            emailUniversity && isStudentEmail(email)
+              ? `With your ${emailUniversity.shortName} student email, you won't need to send any photos.`
+              : "Use your student email from your university if you have one. With other emails, you'll send your student ID and a selfie."
+          }
         >
           <input
             id="email"
