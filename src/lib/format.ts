@@ -48,6 +48,7 @@ export const isWhatsAppLink = (url: string) => url.startsWith("https://chat.what
 const AUTH_MESSAGES: Record<string, string> = {
   email_not_confirmed: "Confirm your email first. Type the code we sent you.",
   otp_expired: "That code is wrong or has expired. Check it, or send a new one.",
+  same_password: "That's your current password. Choose a different one.",
   over_email_send_rate_limit: "Too many emails were sent just now. Wait a while, then try again.",
   email_address_not_authorized: "We can't send email to this address right now. Try again later.",
 };

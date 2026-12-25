@@ -8,7 +8,7 @@ import { BD_UNIVERSITIES, isStudentEmail, universityForEmail } from "@/lib/const
 import { errorMessage } from "@/lib/format";
 import type { SignupDetails } from "@/lib/profile";
 import { useAuth } from "@/components/AuthProvider";
-import ConfirmEmail from "@/components/ConfirmEmail";
+import EmailCode from "@/components/EmailCode";
 import { Field, Notice } from "@/components/ui";
 
 export default function RegisterPage() {
@@ -77,7 +77,7 @@ export default function RegisterPage() {
             : "Next, you'll send a photo of your student ID and a selfie holding it. You'll see trips once we've approved them."}
         </p>
         <div className="mt-6 max-w-md">
-          <ConfirmEmail email={confirmEmail} />
+          <EmailCode email={confirmEmail} />
         </div>
         <button type="button" onClick={() => setConfirmEmail("")} className="link mt-6">
           Use a different email

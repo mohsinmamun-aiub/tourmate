@@ -7,7 +7,7 @@ import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/format";
 import { useAuth } from "@/components/AuthProvider";
-import ConfirmEmail from "@/components/ConfirmEmail";
+import EmailCode from "@/components/EmailCode";
 import { Field, Notice } from "@/components/ui";
 
 export default function LoginPage() {
@@ -71,10 +71,15 @@ export default function LoginPage() {
       </form>
       {unconfirmedEmail && (
         <div className="mt-6">
-          <ConfirmEmail key={unconfirmedEmail} email={unconfirmedEmail} />
+          <EmailCode key={unconfirmedEmail} email={unconfirmedEmail} />
         </div>
       )}
       <p className="mt-6">
+        <Link href="/forgot-password" className="link">
+          Forgot your password?
+        </Link>
+      </p>
+      <p className="mt-3">
         New here?{" "}
         <Link href="/register" className="link">
           Sign up

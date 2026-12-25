@@ -7,8 +7,17 @@ import { errorMessage } from "@/lib/format";
 import { useAuth } from "./AuthProvider";
 import { Field, Notice } from "./ui";
 
-/** Where a student types the code from the signup email. A correct code also logs them in. */
-export default function ConfirmEmail({ email }: { email: string }) {
+/** Where a student types the code we emailed them. A correct code also logs them in. */
+export default function EmailCode({
+  email,
+  purpose = "signup",
+  onVerified,
+}: {
+  email: string;
+  purpose?: "signup" | "recovery";
+  /** Runs once the code is accepted. Without it, the student goes to their dashboard. */
+  onVerified?: () => void;
+}) {
   const router = useRouter();
   const { refresh } = useAuth();
   const [code, setCode] = useState("");
@@ -25,9 +34,13 @@ export default function ConfirmEmail({ email }: { email: string }) {
       const { error } = await createClient().auth.verifyOtp({
         email,
         token: code.replace(/\s/g, ""),
-        type: "email",
+        type: purpose === "recovery" ? "recovery" : "email",
       });
       if (error) throw error;
+      if (onVerified) {
+        onVerified();
+        return;
+      }
       // The dashboard sends anyone without a loaded account back to /login, so load it first.
       await refresh();
       router.push("/dashboard");
@@ -43,7 +56,9 @@ export default function ConfirmEmail({ email }: { email: string }) {
     setError("");
     setResent(false);
     try {
-      const { error } = await createClient().auth.resend({ type: "signup", email });
+      const { auth } = createClient();
+      const { error } =
+        purpose === "recovery" ? await auth.resetPasswordForEmail(email) : await auth.resend({ type: "signup", email });
       if (error) throw error;
       setCode("");
       setResent(true);
@@ -71,7 +86,7 @@ export default function ConfirmEmail({ email }: { email: string }) {
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={busy !== ""} className="btn btn-primary">
-          {busy === "confirming" ? "Checking…" : "Confirm email"}
+          {busy === "confirming" ? "Checking…" : purpose === "recovery" ? "Continue" : "Confirm email"}
         </button>
         <button type="button" onClick={resend} disabled={busy !== ""} className="btn btn-secondary">
           {busy === "sending" ? "Sending…" : "Send a new code"}
