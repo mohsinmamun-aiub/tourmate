@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { isAdminEmail } from "@/lib/constants/admin";
 import { isStudentEmail } from "@/lib/constants/universities";
 import { errorMessage, formatDateRange } from "@/lib/format";
 import type { Profile } from "@/types";
@@ -45,9 +44,9 @@ async function loadVerified(): Promise<Profile[]> {
 }
 
 export default function AdminVerifyPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { role, loading: authLoading } = useAuth();
   // This only decides what to show. The database checks for itself who is an admin.
-  const isAdmin = isAdminEmail(user?.email);
+  const isAdmin = role !== null;
   const [students, setStudents] = useState<PendingStudent[] | null>(null);
   const [verified, setVerified] = useState<Profile[]>([]);
   const [error, setError] = useState("");

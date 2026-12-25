@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ComponentProps } from "react";
 import { Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { isAdminEmail } from "@/lib/constants/admin";
 import { isVerified } from "@/lib/profile";
 import { useAuth } from "./AuthProvider";
 import Logo from "./Logo";
@@ -30,14 +29,15 @@ function NavLink(props: ComponentProps<typeof Link>) {
 
 export default function Navbar() {
   const router = useRouter();
-  const { user, profile, loading } = useAuth();
+  const { user, profile, role, loading } = useAuth();
   const [open, setOpen] = useState(false);
 
   const links = [
     { href: "/tours", label: "Find a trip" },
     { href: "/tours/create", label: "Plan a trip" },
     ...(user ? [{ href: "/dashboard", label: "My trips" }] : []),
-    ...(isAdminEmail(user?.email) ? [{ href: "/admin/verify", label: "Review IDs" }] : []),
+    ...(role ? [{ href: "/admin/verify", label: "Review IDs" }] : []),
+    ...(role === "owner" ? [{ href: "/admin/team", label: "Admins" }] : []),
   ];
 
   const logOut = async () => {
@@ -75,26 +75,26 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface">
       <div className="container-page flex h-16 items-center gap-8">
-        <Link href="/" onClick={() => setOpen(false)} className="mr-auto md:mr-0">
+        <Link href="/" onClick={() => setOpen(false)} className="mr-auto lg:mr-0">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden flex-1 gap-7 md:flex">
+        <nav aria-label="Main" className="hidden flex-1 gap-7 lg:flex">
           {navLinks}
         </nav>
-        <div className="hidden min-h-11 items-center gap-3 md:flex">{account}</div>
+        <div className="hidden min-h-11 items-center gap-3 lg:flex">{account}</div>
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? "Close menu" : "Open menu"}
-          className="-mr-2 grid size-11 place-items-center md:hidden"
+          className="-mr-2 grid size-11 place-items-center lg:hidden"
         >
           {open ? <X aria-hidden /> : <Menu aria-hidden />}
         </button>
       </div>
       {open && (
-        <div id="mobile-menu" className="border-t border-line md:hidden">
+        <div id="mobile-menu" className="border-t border-line lg:hidden">
           <nav aria-label="Main" className="container-page py-2">
             {navLinks}
           </nav>
